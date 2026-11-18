@@ -134,13 +134,18 @@ public class HistoricoIngestaoService {
      * Ao marcar TOMADO pela primeira vez, da baixa de 1 unidade no estoque do medicamento
      * (o alerta de estoque baixo depende dessa baixa acontecer uma unica vez por dose).
      */
-    public HistoricoIngestaoResponse atualizarStatus(Long id, StatusIngestao novoStatus) {
+    public HistoricoIngestaoResponse atualizarStatus(Long id, StatusIngestao novoStatus, LocalDateTime realizadaEm) {
+        if (realizadaEm != null && realizadaEm.isAfter(LocalDateTime.now().plusDays(2))) {
+            // A hora vem do aparelho (qualquer fuso, ate cerca de um dia de diferenca): so recusa o que e absurdo.
+            throw new BusinessException("O horário informado está no futuro");
+        }
         HistoricoIngestao historico = buscarEntidadeDoUsuario(id);
         boolean passandoParaTomado = novoStatus == StatusIngestao.TOMADO
                 && historico.getStatus() != StatusIngestao.TOMADO;
 
         historico.setStatus(novoStatus);
-        historico.setDataHoraRealizada(novoStatus == StatusIngestao.PENDENTE ? null : LocalDateTime.now());
+        historico.setDataHoraRealizada(
+                novoStatus == StatusIngestao.PENDENTE ? null : (realizadaEm != null ? realizadaEm : LocalDateTime.now()));
 
         if (passandoParaTomado) {
             medicamentoService.registrarConsumo(historico.getMedicamento());

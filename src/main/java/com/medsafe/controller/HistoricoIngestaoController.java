@@ -49,7 +49,7 @@ public class HistoricoIngestaoController {
     @PatchMapping("/{id}/status")
     public HistoricoIngestaoResponse atualizarStatus(
             @PathVariable Long id, @Valid @RequestBody HistoricoIngestaoStatusUpdateRequest request) {
-        return historicoService.atualizarStatus(id, request.status());
+        return historicoService.atualizarStatus(id, request.status(), request.realizadaEm());
     }
 
     @DeleteMapping("/{id}")
