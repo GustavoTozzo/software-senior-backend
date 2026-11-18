@@ -2,6 +2,8 @@ package com.medsafe.dto;
 
 import com.medsafe.model.Medicamento;
 
+import java.time.LocalDate;
+
 public record MedicamentoResponse(
         Long id,
         Long usuarioId,
@@ -11,7 +13,11 @@ public record MedicamentoResponse(
         boolean estoqueBaixo,
         Integer diasRestantes,
         String doseFrequencia,
-        String horariosProgramados
+        String horariosProgramados,
+        boolean farmaciaPopular,
+        LocalDate ultimaRetirada,
+        int intervaloRetiradaDias,
+        LocalDate proximaRetirada
 ) {
     public static MedicamentoResponse from(Medicamento medicamento) {
         return new MedicamentoResponse(
@@ -23,7 +29,11 @@ public record MedicamentoResponse(
                 medicamento.estoqueBaixo(),
                 medicamento.diasRestantes(),
                 medicamento.getDoseFrequencia(),
-                medicamento.getHorariosProgramados()
+                medicamento.getHorariosProgramados(),
+                medicamento.isFarmaciaPopular(),
+                medicamento.getUltimaRetirada(),
+                medicamento.getIntervaloRetiradaDias(),
+                medicamento.proximaRetirada()
         );
     }
 }

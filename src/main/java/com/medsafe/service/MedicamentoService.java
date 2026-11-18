@@ -2,6 +2,7 @@ package com.medsafe.service;
 
 import com.medsafe.dto.MedicamentoRequest;
 import com.medsafe.dto.MedicamentoResponse;
+import com.medsafe.dto.RetiradaRequest;
 import com.medsafe.exception.BusinessException;
 import com.medsafe.exception.ResourceNotFoundException;
 import com.medsafe.model.Medicamento;
@@ -63,6 +64,22 @@ public class MedicamentoService {
         medicamentoRepository.delete(buscarEntidadeDoUsuario(id));
     }
 
+    /**
+     * Registra uma retirada na Farmacia Popular: a data passa a ser a ultima retirada (e a proxima
+     * liberacao e recalculada) e, se informadas, as unidades recebidas entram no estoque.
+     */
+    public MedicamentoResponse registrarRetirada(Long id, RetiradaRequest request) {
+        Medicamento medicamento = buscarEntidadeDoUsuario(id);
+        if (!medicamento.isFarmaciaPopular()) {
+            throw new BusinessException("Este medicamento não está marcado como retirado na Farmácia Popular");
+        }
+        medicamento.setUltimaRetirada(request.data());
+        if (request.unidades() != null) {
+            medicamento.setQuantidadeAtual(medicamento.getQuantidadeAtual() + request.unidades());
+        }
+        return MedicamentoResponse.from(medicamentoRepository.save(medicamento));
+    }
+
     /** Reduz o estoque em 1 unidade quando uma dose e registrada como tomada. Nunca deixa o estoque negativo. */
     void registrarConsumo(Medicamento medicamento) {
         int restante = Math.max(0, medicamento.getQuantidadeAtual() - 1);
@@ -100,5 +117,14 @@ public class MedicamentoService {
         medicamento.setQuantidadeAtual(request.quantidadeAtual());
         medicamento.setDoseFrequencia(request.doseFrequencia());
         medicamento.setHorariosProgramados(request.horariosProgramados());
+        if (request.farmaciaPopular() != null) {
+            medicamento.setFarmaciaPopular(request.farmaciaPopular());
+        }
+        if (request.ultimaRetirada() != null) {
+            medicamento.setUltimaRetirada(request.ultimaRetirada());
+        }
+        if (request.intervaloRetiradaDias() != null) {
+            medicamento.setIntervaloRetiradaDias(request.intervaloRetiradaDias());
+        }
     }
 }

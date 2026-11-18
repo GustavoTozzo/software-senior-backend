@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
 
+import java.time.LocalDate;
+
 @Data
 @Entity
 @Table(name = "medicamentos", uniqueConstraints = {
@@ -53,6 +55,25 @@ public class Medicamento {
             return null;
         }
         return quantidadeAtual / doses;
+    }
+
+    /** Retirado na Farmacia Popular: o app lembra quando o proximo fornecimento e liberado. */
+    @Column(name = "farmacia_popular", nullable = false)
+    private boolean farmaciaPopular;
+
+    @Column(name = "ultima_retirada")
+    private LocalDate ultimaRetirada;
+
+    /** Prazo entre retiradas, em dias (o programa libera um novo fornecimento depois desse intervalo). */
+    @Column(name = "intervalo_retirada_dias", nullable = false)
+    private int intervaloRetiradaDias = 30;
+
+    /** Data a partir da qual a proxima retirada e liberada; null se nao e Farmacia Popular ou nunca retirou. */
+    public LocalDate proximaRetirada() {
+        if (!farmaciaPopular || ultimaRetirada == null) {
+            return null;
+        }
+        return ultimaRetirada.plusDays(intervaloRetiradaDias);
     }
 
     /** Previsao de reposicao: o estoque acaba em {@value #LIMITE_DIAS_ESTOQUE_BAIXO} dias ou menos. */

@@ -2,6 +2,7 @@ package com.medsafe.controller;
 
 import com.medsafe.dto.MedicamentoRequest;
 import com.medsafe.dto.MedicamentoResponse;
+import com.medsafe.dto.RetiradaRequest;
 import com.medsafe.service.MedicamentoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,11 @@ public class MedicamentoController {
     @PutMapping("/{id}")
     public MedicamentoResponse atualizar(@PathVariable Long id, @Valid @RequestBody MedicamentoRequest request) {
         return medicamentoService.atualizar(id, request);
+    }
+
+    @PostMapping("/{id}/retirada")
+    public MedicamentoResponse registrarRetirada(@PathVariable Long id, @Valid @RequestBody RetiradaRequest request) {
+        return medicamentoService.registrarRetirada(id, request);
     }
 
     @DeleteMapping("/{id}")
