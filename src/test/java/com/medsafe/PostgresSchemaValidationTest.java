@@ -16,8 +16,11 @@ import java.io.IOException;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.is;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,5 +95,57 @@ class PostgresSchemaValidationTest {
                         .header("Authorization", sessao.bearer()))
                 .andExpect(jsonPath("$.length()", is(2)))
                 .andExpect(jsonPath("$[0].status", is("TOMADO")));
+    }
+
+    /** O indice unico parcial (uma preferida por usuario) so existe no Postgres; o H2 dos outros testes nao o cria. */
+    @Test
+    void farmaciaPreferidaTrocaEPromoveSemViolarOIndiceUnico() throws Exception {
+        SessaoDeTeste sessao = SessaoDeTeste.registrar(mockMvc, objectMapper, "Preferida no Postgres");
+        Long alfa = criarFarmacia(sessao, "Alfa", "(11) 3333-4444", null);
+        Long beta = criarFarmacia(sessao, "Beta", "(11) 91234-5678", true);
+
+        mockMvc.perform(get("/api/farmacias").header("Authorization", sessao.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nome", is("Beta")))
+                .andExpect(jsonPath("$[0].preferida", is(true)))
+                .andExpect(jsonPath("$[1].preferida", is(false)));
+
+        mockMvc.perform(put("/api/farmacias/{id}", alfa)
+                        .header("Authorization", sessao.bearer())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("nome", "Alfa", "telefone", "(11) 3333-4444", "preferida", true))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/farmacias/{id}", alfa).header("Authorization", sessao.bearer()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/farmacias").header("Authorization", sessao.bearer()))
+                .andExpect(jsonPath("$.length()", is(1)))
+                .andExpect(jsonPath("$[0].id", is(beta.intValue())))
+                .andExpect(jsonPath("$[0].preferida", is(true)));
+
+        mockMvc.perform(post("/api/contatos-emergencia")
+                        .header("Authorization", sessao.bearer())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("nome", "Filha", "parentesco", "Filha", "telefone", "(11) 98765-4321"))))
+                .andExpect(status().isCreated());
+    }
+
+    private Long criarFarmacia(SessaoDeTeste sessao, String nome, String telefone, Boolean preferida) throws Exception {
+        Map<String, Object> corpo = new java.util.HashMap<>();
+        corpo.put("nome", nome);
+        corpo.put("telefone", telefone);
+        if (preferida != null) {
+            corpo.put("preferida", preferida);
+        }
+        String resposta = mockMvc.perform(post("/api/farmacias")
+                        .header("Authorization", sessao.bearer())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(corpo)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(resposta).get("id").asLong();
     }
 }

@@ -6,14 +6,16 @@ public record FarmaciaResponse(
         Long id,
         String nome,
         String telefone,
-        String whatsappLink
+        String whatsappLink,
+        boolean preferida
 ) {
     public static FarmaciaResponse from(Farmacia farmacia) {
         return new FarmaciaResponse(
                 farmacia.getId(),
                 farmacia.getNome(),
                 farmacia.getTelefone(),
-                farmacia.getWhatsappLink()
+                farmacia.getWhatsappLink(),
+                farmacia.isPreferida()
         );
     }
 }

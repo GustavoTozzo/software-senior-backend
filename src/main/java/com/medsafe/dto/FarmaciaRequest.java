@@ -12,6 +12,10 @@ public record FarmaciaRequest(
         @Size(max = 20, message = "telefone deve ter no máximo 20 caracteres")
         String telefone,
 
-        String whatsappLink
+        @Size(max = 255, message = "whatsappLink deve ter no máximo 255 caracteres")
+        String whatsappLink,
+
+        /** true marca esta farmácia como a preferida; a primeira farmácia do usuário já nasce preferida. */
+        Boolean preferida
 ) {
 }

@@ -25,7 +25,7 @@ public class FarmaciaController {
 
     @GetMapping
     public List<FarmaciaResponse> listar() {
-        return farmaciaService.listarTodos();
+        return farmaciaService.listar();
     }
 
     @GetMapping("/{id}")

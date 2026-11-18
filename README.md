@@ -23,9 +23,10 @@ O projeto está organizado nos seguintes pacotes principais:
 1. **usuarios:** nome, telefone (login, único), idade, perfil (IDOSO/CUIDADOR) e hash BCrypt da senha.
 2. **medicamentos:** vinculado ao usuário; nome comercial, código de barras (único por usuário), quantidade em estoque, frequência e horários programados (`HH:mm` separados por vírgula).
 3. **historico_ingestao:** uma linha por dose programada, com status PENDENTE/TOMADO/PULADO (única por medicamento e horário).
-4. **farmacias:** contatos e link de WhatsApp para reposição de estoque.
+4. **farmacias:** do usuário; telefone, link de WhatsApp para reposição de estoque e a marca de **preferida** (no máximo uma por usuário).
+5. **contatos_emergencia:** familiares e cuidadores do usuário (nome, parentesco opcional e telefone).
 
-As tabelas são criadas pelas migrations em `src/main/resources/db/migration` (V1 schema inicial, V2 autenticação, V3 restrições de unicidade). O banco em si (`medsafe_db`) é criado uma única vez, manualmente (veja `database/schema.sql`).
+As tabelas são criadas pelas migrations em `src/main/resources/db/migration` (V1 schema inicial, V2 autenticação, V3 restrições de unicidade, V4 farmácias por usuário e contatos de emergência). O banco em si (`medsafe_db`) é criado uma única vez, manualmente (veja `database/schema.sql`).
 
 ## Autenticação (JWT)
 * `POST /api/auth/register` e `POST /api/auth/login` (públicos) devolvem `{ token, expiraEmSegundos, usuario }`.
@@ -40,9 +41,10 @@ As tabelas são criadas pelas migrations em `src/main/resources/db/migration` (V
 | Usuário | `GET /api/usuarios/me`, `GET/PUT/DELETE /api/usuarios/{id}` |
 | Medicamentos | `POST/GET /api/medicamentos`, `GET/PUT/DELETE /api/medicamentos/{id}` |
 | Histórico | `GET /api/historico-ingestao?de=&ate=&medicamentoId=`, `GET /api/historico-ingestao/agenda?data=`, `PATCH /api/historico-ingestao/{id}/status`, `POST/DELETE` |
-| Farmácias | `POST/GET /api/farmacias`, `GET/PUT/DELETE /api/farmacias/{id}` |
+| Farmácias | `POST/GET /api/farmacias`, `GET/PUT/DELETE /api/farmacias/{id}` (somente as do usuário logado) |
+| Contatos de emergência | `POST/GET /api/contatos-emergencia`, `GET/PUT/DELETE /api/contatos-emergencia/{id}` |
 
-Regras principais: marcar uma dose como TOMADO dá baixa de 1 unidade no estoque (uma vez por dose); `GET .../agenda` gera as doses PENDENTES do dia a partir dos horários de cada medicamento, sem duplicar; `estoqueBaixo` indica 5 unidades ou menos. Erros seguem o formato `{ status, error, message, fieldErrors }`.
+Regras principais: marcar uma dose como TOMADO dá baixa de 1 unidade no estoque (uma vez por dose); `GET .../agenda` gera as doses PENDENTES do dia a partir dos horários de cada medicamento, sem duplicar; **estoque preditivo:** `diasRestantes` = quantidade ÷ doses por dia (arredondado para baixo) e `estoqueBaixo` indica 5 dias ou menos (sem horários válidos, 5 unidades ou menos). A primeira farmácia do usuário já nasce preferida; marcar outra (`preferida: true`) tira a marca da anterior, e excluir a preferida promove a mais antiga que sobrar. Telefones de farmácias e contatos são guardados só com dígitos (com DDD). Erros seguem o formato `{ status, error, message, fieldErrors }`.
 
 ## Como rodar
 **Sem instalar PostgreSQL** (banco embarcado, dados somem ao encerrar):
@@ -57,4 +59,4 @@ A API sobe em `http://localhost:8080`. O emulador do Android Studio enxerga a m�
 ```bash
 ./mvnw test
 ```
-Cobrem cadastro/login, isolamento entre usuários, CRUDs, regras de estoque, agenda do dia e filtros do histórico. Um teste sobe um PostgreSQL embarcado, aplica as migrations e deixa o Hibernate validar o schema contra as entidades (`ddl-auto=validate`).
+Cobrem cadastro/login, isolamento entre usuários, CRUDs, estoque preditivo, farmácias preferidas, contatos, agenda do dia e filtros do histórico. Um teste sobe um PostgreSQL embarcado, aplica as migrations, deixa o Hibernate validar o schema contra as entidades (`ddl-auto=validate`) e exercita o índice único da farmácia preferida, que o H2 não cria.
