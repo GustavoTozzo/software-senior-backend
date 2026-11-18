@@ -9,6 +9,7 @@ public record MedicamentoResponse(
         String codigoBarras,
         Integer quantidadeAtual,
         boolean estoqueBaixo,
+        Integer diasRestantes,
         String doseFrequencia,
         String horariosProgramados
 ) {
@@ -20,6 +21,7 @@ public record MedicamentoResponse(
                 medicamento.getCodigoBarras(),
                 medicamento.getQuantidadeAtual(),
                 medicamento.estoqueBaixo(),
+                medicamento.diasRestantes(),
                 medicamento.getDoseFrequencia(),
                 medicamento.getHorariosProgramados()
         );

@@ -11,8 +11,11 @@ import lombok.Data;
 })
 public class Medicamento {
 
-    /** Quantidade a partir da qual o estoque e considerado baixo (alerta de reposicao). */
-    public static final int LIMITE_ESTOQUE_BAIXO = 5;
+    /** Com quantos dias de estoque (ou menos) o aviso de reposicao aparece. */
+    public static final int LIMITE_DIAS_ESTOQUE_BAIXO = 5;
+
+    /** Sem horarios para estimar o ritmo de consumo, o aviso volta a olhar so a quantidade restante. */
+    public static final int LIMITE_UNIDADES_SEM_HORARIO = 5;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,7 +41,26 @@ public class Medicamento {
     @Column(name = "horarios_programados", nullable = false, columnDefinition = "TEXT")
     private String horariosProgramados;
 
+    /** Quantas doses por dia estao programadas (cada dose consome 1 unidade). */
+    public int dosesPorDia() {
+        return Horarios.interpretar(horariosProgramados).size();
+    }
+
+    /** Dias inteiros que o estoque cobre no ritmo atual; null quando nao ha horarios para estimar. */
+    public Integer diasRestantes() {
+        int doses = dosesPorDia();
+        if (quantidadeAtual == null || doses == 0) {
+            return null;
+        }
+        return quantidadeAtual / doses;
+    }
+
+    /** Previsao de reposicao: o estoque acaba em {@value #LIMITE_DIAS_ESTOQUE_BAIXO} dias ou menos. */
     public boolean estoqueBaixo() {
-        return quantidadeAtual != null && quantidadeAtual <= LIMITE_ESTOQUE_BAIXO;
+        if (quantidadeAtual == null) {
+            return false;
+        }
+        Integer dias = diasRestantes();
+        return dias != null ? dias <= LIMITE_DIAS_ESTOQUE_BAIXO : quantidadeAtual <= LIMITE_UNIDADES_SEM_HORARIO;
     }
 }

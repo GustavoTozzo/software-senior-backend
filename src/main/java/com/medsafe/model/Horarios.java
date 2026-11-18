@@ -1,4 +1,4 @@
-package com.medsafe.service;
+package com.medsafe.model;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.TreeSet;
 
 /** Le o campo horariosProgramados ("08:00,20:00"); entradas invalidas de registros antigos sao ignoradas. */
-final class Horarios {
+public final class Horarios {
 
     private Horarios() {
     }
 
-    static List<LocalTime> interpretar(String horariosProgramados) {
+    public static List<LocalTime> interpretar(String horariosProgramados) {
         TreeSet<LocalTime> horarios = new TreeSet<>();
         if (horariosProgramados == null) {
             return new ArrayList<>();

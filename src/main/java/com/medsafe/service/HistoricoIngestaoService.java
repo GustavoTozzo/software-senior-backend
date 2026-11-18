@@ -5,6 +5,7 @@ import com.medsafe.dto.HistoricoIngestaoResponse;
 import com.medsafe.exception.BusinessException;
 import com.medsafe.exception.ResourceNotFoundException;
 import com.medsafe.model.HistoricoIngestao;
+import com.medsafe.model.Horarios;
 import com.medsafe.model.Medicamento;
 import com.medsafe.model.StatusIngestao;
 import com.medsafe.repository.HistoricoIngestaoRepository;
