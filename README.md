@@ -60,3 +60,14 @@ A API sobe em `http://localhost:8080`. O emulador do Android Studio enxerga a m�
 ./mvnw test
 ```
 Cobrem cadastro/login, isolamento entre usuários, CRUDs, estoque preditivo, farmácias preferidas, contatos, agenda do dia e filtros do histórico. Um teste sobe um PostgreSQL embarcado, aplica as migrations, deixa o Hibernate validar o schema contra as entidades (`ddl-auto=validate`) e exercita o índice único da farmácia preferida, que o H2 não cria.
+
+## Deploy (Render)
+O repositório já traz o necessário para publicar a API com PostgreSQL gerenciado: `Dockerfile`, perfil `prod` (`application-prod.properties`) e o blueprint `render.yaml`.
+
+1. No painel do Render: **New > Blueprint**, escolha este repositório e aplique. Ele cria o serviço `medsafe-api` e o banco `medsafe-db` já ligados (host, porta, usuário e senha do banco entram como variáveis) e gera o `JWT_SECRET`.
+2. Aguarde o primeiro build. As migrations do Flyway criam as tabelas na primeira inicialização.
+3. Use a URL pública no app: `./gradlew installDebug -PapiBaseUrl=https://<seu-servico>.onrender.com/` (HTTPS é obrigatório fora do build de debug).
+
+Variáveis do perfil `prod`: `DB_URL` (ou `DB_HOST` + `DB_PORT` + `DB_NAME`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (mínimo de 32 caracteres) e, opcionalmente, `JWT_EXPIRATION` (padrão `7d`). A porta vem de `PORT`.
+
+Observações do plano gratuito: o serviço "dorme" após cerca de 15 minutos sem requisições (a primeira chamada depois disso demora cerca de um minuto) e o banco gratuito tem prazo de validade; confira os limites atuais em https://docs.render.com/free. Um teste automatizado (`PerfilProducaoTest`) sobe a aplicação com o perfil `prod` e essas variáveis contra um PostgreSQL embarcado.
