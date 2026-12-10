@@ -1,5 +1,5 @@
 # Blueprint do Render: cria a API (Docker) e o PostgreSQL gerenciado, ja ligados entre si.
-# No painel do Render: New > Blueprint > escolha este repositorio.
+# No painel do Render: New > Blueprint > Connect no repositorio > Deploy Blueprint.
 services:
   - type: web
     name: medsafe-api
@@ -11,26 +11,11 @@ services:
       # Segredo de assinatura dos tokens, gerado pelo Render (nao fica no repositorio).
       - key: JWT_SECRET
         generateValue: true
-      - key: DB_HOST
+      # Endereco, usuario e senha do banco numa unica variavel; a API a converte para JDBC.
+      - key: DATABASE_URL
         fromDatabase:
           name: medsafe-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: medsafe-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: medsafe-db
-          property: database
-      - key: DB_USERNAME
-        fromDatabase:
-          name: medsafe-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: medsafe-db
-          property: password
+          property: connectionString
 
 databases:
   - name: medsafe-db

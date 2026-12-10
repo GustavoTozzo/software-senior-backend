@@ -64,10 +64,10 @@ Cobrem cadastro/login, isolamento entre usuários, CRUDs, estoque preditivo, far
 ## Deploy (Render)
 O repositório já traz o necessário para publicar a API com PostgreSQL gerenciado: `Dockerfile`, perfil `prod` (`application-prod.properties`) e o blueprint `render.yaml`.
 
-1. No painel do Render: **New > Blueprint**, escolha este repositório e aplique. Ele cria o serviço `medsafe-api` e o banco `medsafe-db` já ligados (host, porta, usuário e senha do banco entram como variáveis) e gera o `JWT_SECRET`.
+1. No painel do Render: **New > Blueprint**, clique em **Connect** neste repositório, confira a lista de mudanças e clique em **Deploy Blueprint**. Ele cria o serviço `medsafe-api` e o banco `medsafe-db` já ligados (a `DATABASE_URL` entra como variável) e gera o `JWT_SECRET`.
 2. Aguarde o primeiro build. As migrations do Flyway criam as tabelas na primeira inicialização.
 3. Use a URL pública no app: `./gradlew installDebug -PapiBaseUrl=https://<seu-servico>.onrender.com/` (HTTPS é obrigatório fora do build de debug).
 
-Variáveis do perfil `prod`: `DB_URL` (ou `DB_HOST` + `DB_PORT` + `DB_NAME`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (mínimo de 32 caracteres) e, opcionalmente, `JWT_EXPIRATION` (padrão `7d`). A porta vem de `PORT`.
+Variáveis do perfil `prod`: `DATABASE_URL` (formato `postgres://usuario:senha@host:porta/banco`, com prioridade) ou `DB_URL` (ou `DB_HOST` + `DB_PORT` + `DB_NAME`) com `DB_USERNAME` e `DB_PASSWORD`; `JWT_SECRET` (mínimo de 32 caracteres) e, opcionalmente, `JWT_EXPIRATION` (padrão `7d`). A porta vem de `PORT` (no Render, 10000).
 
-Observações do plano gratuito: o serviço "dorme" após cerca de 15 minutos sem requisições (a primeira chamada depois disso demora cerca de um minuto) e o banco gratuito tem prazo de validade; confira os limites atuais em https://docs.render.com/free. Um teste automatizado (`PerfilProducaoTest`) sobe a aplicação com o perfil `prod` e essas variáveis contra um PostgreSQL embarcado.
+Observações do plano gratuito: o serviço (0,1 CPU e 512 MB) "dorme" após 15 minutos sem requisições (a primeira chamada depois disso leva cerca de um minuto) e o banco gratuito, de 1 GB, **expira 30 dias após a criação** (14 dias de carência antes de ser apagado); limites atuais em https://render.com/docs/free. Um teste automatizado (`PerfilProducaoTest`) sobe a aplicação com o perfil `prod` e essas variáveis contra um PostgreSQL embarcado.
