@@ -1,6 +1,7 @@
 package com.medsafe;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import com.medsafe.repository.CatalogoMedicamentoRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,6 +48,9 @@ class PostgresSchemaValidationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private CatalogoMedicamentoRepository catalogoRepository;
 
     private static EmbeddedPostgres iniciarPostgres() {
         try {
@@ -147,5 +151,19 @@ class PostgresSchemaValidationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(resposta).get("id").asLong();
+    }
+
+    @Test
+    void catalogoDaListaOficialFoiCarregadoPelasMigrations() throws Exception {
+        org.junit.jupiter.api.Assertions.assertEquals(657, catalogoRepository.count());
+        String bearer = SessaoDeTeste.registrar(mockMvc, objectMapper, "Maria").bearer();
+
+        mockMvc.perform(get("/api/catalogo-medicamentos/7896112486787").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome", is("LOSARTANA POTÁSSICA 50MG")))
+                .andExpect(jsonPath("$.indicacao", is("HIPERTENSÃO")));
+        mockMvc.perform(get("/api/catalogo-medicamentos/7896006234005").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantidadeNaCaixa", is(63)));
     }
 }
