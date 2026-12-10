@@ -161,7 +161,14 @@ class PostgresSchemaValidationTest {
         mockMvc.perform(get("/api/catalogo-medicamentos/7896112486787").header("Authorization", bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome", is("LOSARTANA POTÁSSICA 50MG")))
+                .andExpect(jsonPath("$.marca", is("ARADOIS (BIOLAB SANUS)")))
+                .andExpect(jsonPath("$.quantidadeNaCaixa", is(30)))
                 .andExpect(jsonPath("$.indicacao", is("HIPERTENSÃO")));
+        // injetavel: a marca vem da CMED, mas nao ha quantidade de comprimidos
+        mockMvc.perform(get("/api/catalogo-medicamentos/7894916502900").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marca", is("CONTRACEP (GERMED)")))
+                .andExpect(jsonPath("$.quantidadeNaCaixa").value(org.hamcrest.Matchers.nullValue()));
         mockMvc.perform(get("/api/catalogo-medicamentos/7896006234005").header("Authorization", bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantidadeNaCaixa", is(63)));
