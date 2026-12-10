@@ -43,6 +43,10 @@ public class Medicamento {
     @Column(name = "horarios_programados", nullable = false, columnDefinition = "TEXT")
     private String horariosProgramados;
 
+    /** Dia do cadastro: o calendario do historico conta os dias sem registro a partir dele. */
+    @Column(name = "criado_em", nullable = false)
+    private LocalDate criadoEm = LocalDate.now();
+
     /** Quantas doses por dia estao programadas (cada dose consome 1 unidade). */
     public int dosesPorDia() {
         return Horarios.interpretar(horariosProgramados).size();

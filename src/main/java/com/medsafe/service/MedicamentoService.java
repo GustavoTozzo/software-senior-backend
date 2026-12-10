@@ -1,5 +1,6 @@
 package com.medsafe.service;
 
+import com.medsafe.dto.CalendarioDoMedicamentoResponse;
 import com.medsafe.dto.MedicamentoRequest;
 import com.medsafe.dto.MedicamentoResponse;
 import com.medsafe.dto.RetiradaRequest;
@@ -7,12 +8,16 @@ import com.medsafe.exception.BusinessException;
 import com.medsafe.exception.ResourceNotFoundException;
 import com.medsafe.model.Medicamento;
 import com.medsafe.model.Usuario;
+import com.medsafe.repository.HistoricoIngestaoRepository;
 import com.medsafe.repository.MedicamentoRepository;
 import com.medsafe.security.UsuarioLogado;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @Service
@@ -21,6 +26,7 @@ import java.util.List;
 public class MedicamentoService {
 
     private final MedicamentoRepository medicamentoRepository;
+    private final HistoricoIngestaoRepository historicoRepository;
     private final UsuarioService usuarioService;
     private final UsuarioLogado usuarioLogado;
 
@@ -58,6 +64,23 @@ public class MedicamentoService {
 
         aplicarRequest(medicamento, request);
         return MedicamentoResponse.from(medicamentoRepository.save(medicamento));
+    }
+
+    /**
+     * Calendario do historico de um medicamento do usuario logado: a situacao de cada dia do mes (AAAA-MM) ate hoje.
+     * "agora" e a data e hora do aparelho, porque o dia de quem usa o app nem sempre e o do servidor (fusos diferentes).
+     */
+    @Transactional(readOnly = true)
+    public CalendarioDoMedicamentoResponse calendario(Long id, String mes, LocalDateTime agora) {
+        Medicamento medicamento = buscarEntidadeDoUsuario(id);
+        YearMonth anoMes;
+        try {
+            anoMes = YearMonth.parse(mes);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException("Mês inválido: use o formato AAAA-MM, por exemplo 2026-12");
+        }
+        var registros = historicoRepository.findByMedicamentoIdOrderByDataHoraProgramadaDesc(id);
+        return new CalendarioDoMedicamentoResponse(anoMes.toString(), CalendarioDeDoses.calcular(medicamento, registros, anoMes, agora));
     }
 
     public void excluir(Long id) {

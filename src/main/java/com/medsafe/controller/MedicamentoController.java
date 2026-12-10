@@ -1,15 +1,18 @@
 package com.medsafe.controller;
 
+import com.medsafe.dto.CalendarioDoMedicamentoResponse;
 import com.medsafe.dto.MedicamentoRequest;
 import com.medsafe.dto.MedicamentoResponse;
 import com.medsafe.dto.RetiradaRequest;
 import com.medsafe.service.MedicamentoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -37,6 +40,15 @@ public class MedicamentoController {
     @PutMapping("/{id}")
     public MedicamentoResponse atualizar(@PathVariable Long id, @Valid @RequestBody MedicamentoRequest request) {
         return medicamentoService.atualizar(id, request);
+    }
+
+    /** Situacao de cada dia do mes (AAAA-MM) para o calendario do historico; "agora" e a hora do aparelho. */
+    @GetMapping("/{id}/calendario")
+    public CalendarioDoMedicamentoResponse calendario(
+            @PathVariable Long id,
+            @RequestParam String mes,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime agora) {
+        return medicamentoService.calendario(id, mes, agora);
     }
 
     @PostMapping("/{id}/retirada")
