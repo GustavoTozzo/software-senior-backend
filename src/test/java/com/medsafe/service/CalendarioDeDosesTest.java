@@ -136,6 +136,21 @@ class CalendarioDeDosesTest {
     }
 
     @Test
+    void doseEmAbertoDeUmHorarioRemovidoNaoContaMasUmaTomadaContinuaContando() {
+        // o remedio passou de 8h e 20h para so 8h: a pendente das 20h some, a tomada das 20h de outro dia fica
+        Medicamento m = remedio(LocalDate.of(2026, 12, 1), "08:00");
+        List<HistoricoIngestao> registros = List.of(
+                dose(8, 8, StatusIngestao.TOMADO), dose(8, 20, StatusIngestao.PENDENTE),
+                dose(9, 8, StatusIngestao.TOMADO), dose(9, 20, StatusIngestao.TOMADO));
+
+        List<DiaDoCalendario> dias = CalendarioDeDoses.calcular(m, registros, DEZEMBRO, AGORA);
+
+        assertEquals(SituacaoDoDia.COMPLETO, dia(dias, 8).situacao());
+        assertEquals(1, dia(dias, 8).previstas());
+        assertEquals(2, dia(dias, 9).previstas());
+    }
+
+    @Test
     void mesPassadoVaiAteOUltimoDiaEMesFuturoFicaVazio() {
         Medicamento m = remedio(LocalDate.of(2026, 11, 20), "08:00");
 
