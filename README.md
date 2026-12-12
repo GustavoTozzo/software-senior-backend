@@ -7,7 +7,7 @@ API RESTful desenvolvida em **Java com Spring Boot** para gerenciar as regras de
 * **Framework:** Spring Boot 4 (Spring MVC, Spring Data JPA, Spring Security como *resource server* JWT, Bean Validation)
 * **Banco de Dados:** PostgreSQL, com migrations versionadas pelo Flyway
 * **Build:** Maven (wrapper `./mvnw`)
-* **Testes:** JUnit 5 + MockMvc (H2 em memória) e PostgreSQL embarcado para validar o schema real
+* **Testes:** JUnit 5 + MockMvc (H2 em memória), Mockito para os services e PostgreSQL embarcado para validar o schema real
 
 ## Arquitetura de Camadas
 O projeto está organizado nos seguintes pacotes principais:
@@ -21,12 +21,13 @@ O projeto está organizado nos seguintes pacotes principais:
 
 ## Modelagem do Banco de Dados (PostgreSQL)
 1. **usuarios:** nome, telefone (login, único), idade, perfil (IDOSO/CUIDADOR) e hash BCrypt da senha.
-2. **medicamentos:** vinculado ao usuário; nome comercial, código de barras (único por usuário), quantidade em estoque, frequência e horários programados (`HH:mm` separados por vírgula).
+2. **medicamentos:** vinculado ao usuário; nome comercial, código de barras (único por usuário), quantidade em estoque, frequência e horários programados (`HH:mm` separados por vírgula), os dados da retirada na Farmácia Popular (`farmacia_popular`, `ultima_retirada`, `intervalo_retirada_dias`) e o dia do cadastro (`criado_em`, usado pelo calendário).
 3. **historico_ingestao:** uma linha por dose programada, com status PENDENTE/TOMADO/PULADO (única por medicamento e horário).
 4. **farmacias:** do usuário; telefone, link de WhatsApp para reposição de estoque e a marca de **preferida** (no máximo uma por usuário).
 5. **contatos_emergencia:** familiares e cuidadores do usuário (nome, parentesco opcional e telefone).
+6. **catalogo_medicamentos:** tabela de consulta, compartilhada por todos os usuários, com 657 códigos de barras da lista oficial da Farmácia Popular (Ministério da Saúde): nome, marca, apresentação, quantidade por caixa e indicação. O código é guardado como GTIN-14 (só dígitos, completado com zeros à esquerda), então o EAN-13 impresso na caixa e o GTIN-14 do mesmo produto acham a mesma linha.
 
-As tabelas são criadas pelas migrations em `src/main/resources/db/migration` (V1 schema inicial, V2 autenticação, V3 restrições de unicidade, V4 farmácias por usuário e contatos de emergência). O banco em si (`medsafe_db`) é criado uma única vez, manualmente (veja `database/schema.sql`).
+As tabelas são criadas pelas migrations em `src/main/resources/db/migration`: V1 schema inicial, V2 autenticação, V3 restrições de unicidade, V4 farmácias por usuário e contatos de emergência, V5 retirada na Farmácia Popular, V6 e V7 catálogo de medicamentos com a lista oficial, V8 data de cadastro do medicamento e V9 marca e quantidade por caixa, pela lista de preços da CMED/Anvisa. O banco em si (`medsafe_db`) é criado uma única vez, manualmente (veja `database/schema.sql`).
 
 ## Autenticação (JWT)
 * `POST /api/auth/register` e `POST /api/auth/login` (públicos) devolvem `{ token, expiraEmSegundos, usuario }`.
@@ -39,12 +40,23 @@ As tabelas são criadas pelas migrations em `src/main/resources/db/migration` (V
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login` |
 | Usuário | `GET /api/usuarios/me`, `GET/PUT/DELETE /api/usuarios/{id}` |
-| Medicamentos | `POST/GET /api/medicamentos`, `GET/PUT/DELETE /api/medicamentos/{id}` |
+| Medicamentos | `POST/GET /api/medicamentos`, `GET/PUT/DELETE /api/medicamentos/{id}` (o `PUT` é a edição pelo app), `POST /api/medicamentos/{id}/retirada`, `GET /api/medicamentos/{id}/calendario?mes=AAAA-MM&agora=` |
 | Histórico | `GET /api/historico-ingestao?de=&ate=&medicamentoId=`, `GET /api/historico-ingestao/agenda?data=`, `PATCH /api/historico-ingestao/{id}/status`, `POST/DELETE` |
 | Farmácias | `POST/GET /api/farmacias`, `GET/PUT/DELETE /api/farmacias/{id}` (somente as do usuário logado) |
 | Contatos de emergência | `POST/GET /api/contatos-emergencia`, `GET/PUT/DELETE /api/contatos-emergencia/{id}` |
+| Catálogo | `GET /api/catalogo-medicamentos/{codigoBarras}` (nome, marca, apresentação, quantidade por caixa e indicação; `404` se o código não estiver na lista; `422` para código com menos de 8 ou mais de 14 dígitos) |
 
 Regras principais: marcar uma dose como TOMADO dá baixa de 1 unidade no estoque (uma vez por dose); `GET .../agenda` gera as doses PENDENTES do dia a partir dos horários de cada medicamento, sem duplicar; **estoque preditivo:** `diasRestantes` = quantidade ÷ doses por dia (arredondado para baixo) e `estoqueBaixo` indica 5 dias ou menos (sem horários válidos, 5 unidades ou menos). A primeira farmácia do usuário já nasce preferida; marcar outra (`preferida: true`) tira a marca da anterior, e excluir a preferida promove a mais antiga que sobrar. Telefones de farmácias e contatos são guardados só com dígitos (com DDD). Erros seguem o formato `{ status, error, message, fieldErrors }`.
+
+**Calendário de adesão** (`GET /api/medicamentos/{id}/calendario?mes=AAAA-MM&agora=<data e hora do aparelho>`): devolve, para os dias do mês que já têm situação, `{ data, previstas, tomadas, situacao }`, com `situacao` igual a `COMPLETO` (tomou todas as doses), `PARCIAL` ou `NAO_TOMADO`. A hora de referência (`agora`) vem do aparelho, para o fuso horário do usuário valer no lugar do relógio do servidor. A contagem vai do dia do cadastro do medicamento (`criado_em`) até hoje, e as regras são:
+* Dia sem nenhum registro conta como não tomado: cada horário do medicamento era uma dose prevista e nenhuma foi registrada.
+* Dose pulada ou ainda pendente conta como não tomada; dose pendente de um horário que foi removido do medicamento não conta.
+* Hoje só entram as doses cujo horário já passou (ou que já foram tomadas), e o dia só ganha cor quando está completo, pois enquanto falta tomar ele ainda está em andamento. O dia do cadastro funciona do mesmo jeito, porque as doses de antes do cadastro não contam.
+* Mês fora do formato `AAAA-MM` devolve `422`, e o medicamento de outro usuário devolve `403`.
+
+**Catálogo** (`GET /api/catalogo-medicamentos/{codigoBarras}`): aceita EAN-8, UPC-A, EAN-13 ou GTIN-14, guarda só os dígitos e completa com zeros à esquerda até 14 posições antes de procurar. Os 657 códigos da migration V7 vêm da lista "Medicamentos - EAN Outubro - 2026" da Farmácia Popular (Ministério da Saúde), e a V9 completa marca, apresentação e quantidade por caixa cruzando o código com a lista de preços da CMED/Anvisa de 09/12/2026. Remédios injetáveis e sprays ficam sem quantidade de comprimidos.
+
+**Retirada na Farmácia Popular** (`POST /api/medicamentos/{id}/retirada`): registra a data da última retirada, o que recalcula a próxima liberação (última retirada + prazo de 30, 60 ou 90 dias), e, se informadas, soma as unidades recebidas ao estoque.
 
 ## Como rodar
 **Sem instalar PostgreSQL** (banco embarcado, dados somem ao encerrar):
@@ -59,7 +71,7 @@ A API sobe em `http://localhost:8080`. O emulador do Android Studio enxerga a m�
 ```bash
 ./mvnw test
 ```
-Cobrem cadastro/login, isolamento entre usuários, CRUDs, estoque preditivo, farmácias preferidas, contatos, agenda do dia e filtros do histórico. Um teste sobe um PostgreSQL embarcado, aplica as migrations, deixa o Hibernate validar o schema contra as entidades (`ddl-auto=validate`) e exercita o índice único da farmácia preferida, que o H2 não cria.
+São 139 testes: 79 de integração (MockMvc com H2, mais o schema e o perfil de produção em PostgreSQL embarcado) e 60 unitários de service com Mockito. Cobrem cadastro/login, isolamento entre usuários, CRUDs, estoque preditivo, farmácias preferidas, contatos, agenda do dia, filtros do histórico, calendário de adesão, catálogo de medicamentos e retirada na Farmácia Popular. Um teste sobe um PostgreSQL embarcado, aplica as migrations, deixa o Hibernate validar o schema contra as entidades (`ddl-auto=validate`) e exercita o índice único da farmácia preferida, que o H2 não cria.
 
 ## Deploy (Render)
 O repositório já traz o necessário para publicar a API com PostgreSQL gerenciado: `Dockerfile`, perfil `prod` (`application-prod.properties`) e o blueprint `render.yaml`.
